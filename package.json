@@ -1,0 +1,50 @@
+{
+  "name": "skelcast",
+  "version": "0.1.0",
+  "packageManager": "pnpm@11.17.0",
+  "description": "Source-authored, attribute-driven skeletons for Vue and React.",
+  "type": "module",
+  "sideEffects": ["**/*.css"],
+  "files": ["dist", "src", ".agents/skills/skelcast"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./react": { "types": "./dist/react.d.ts", "import": "./dist/react.js" },
+    "./vue": { "types": "./dist/vue.d.ts", "import": "./dist/vue.js" },
+    "./preview": { "types": "./dist/preview.d.ts", "import": "./dist/preview.js" },
+    "./skeleton.css": "./dist/skeleton.css"
+  },
+  "scripts": {
+    "dev": "vite --config examples/vite.config.ts",
+    "build": "node scripts/clean-dist.mjs && tsc -p tsconfig.build.json && node scripts/copy-css.mjs",
+    "build:examples": "vite build --config examples/vite.config.ts",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "check": "pnpm typecheck && pnpm test && pnpm build && pnpm build:examples"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0",
+    "vue": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "react": { "optional": true },
+    "vue": { "optional": true }
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "@testing-library/react": "^16.3.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "jsdom": "^26.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "~5.9.0",
+    "vite": "^7.2.0",
+    "vitest": "^3.2.0",
+    "vue": "^3.5.0",
+    "vue-tsc": "^3.1.0"
+  },
+  "engines": { "node": ">=22.12.0" }
+}
