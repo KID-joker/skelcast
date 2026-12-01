@@ -80,6 +80,54 @@ test("overlay leaves real layout/content untouched and respects independent load
   expect(await page.locator('#ready').evaluate((node) => getComputedStyle(node, "::after").pointerEvents)).toBe("none");
 });
 
+test("preview navigation restores native CSS priority and leaves loading geometry intact", async ({ page }) => {
+  await fixture(page);
+  const source = await readFile(new URL("../../src/preview.ts", import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  });
+  const moduleUrl = `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`;
+  const result = await page.evaluate(async (url) => {
+    const { createSkeletonPreviewController } = await import(url);
+    const root = document.documentElement;
+    root.setAttribute("data-sk-preview", "previous-mode");
+    root.style.setProperty("--sk-preview-opacity", "0.2", "important");
+    const before = document.body.innerHTML;
+    const height = document.querySelector('.card p')!.getBoundingClientRect().height;
+    let search = "?sk-preview=0.6";
+    let navigate!: () => void;
+    let unsubscribed = 0;
+    const controller = createSkeletonPreviewController({ enabled: true, root, getSearch: () => search,
+      subscribe: (sync: () => void) => { navigate = sync; return () => { unsubscribed += 1; }; } });
+    const enabledOpacity = getComputedStyle(document.querySelector('#ready')!, "::after").opacity;
+    search = "?sk-preview=1";
+    navigate();
+    const opaque = getComputedStyle(document.querySelector('#ready')!, "::after").opacity;
+    search = "";
+    navigate();
+    const removed = { enabled: root.hasAttribute("data-sk-preview"),
+      opacity: root.style.getPropertyValue("--sk-preview-opacity"),
+      priority: root.style.getPropertyPriority("--sk-preview-opacity") };
+    controller.dispose();
+    controller.dispose();
+    search = "?sk-preview=0.9";
+    navigate();
+    return { enabledOpacity, opaque, removed, unsubscribed,
+      restoredMode: root.getAttribute("data-sk-preview"),
+      restoredPriority: root.style.getPropertyPriority("--sk-preview-opacity"),
+      contentsUnchanged: before === document.body.innerHTML,
+      heightUnchanged: height === document.querySelector('.card p')!.getBoundingClientRect().height };
+  }, moduleUrl);
+  expect(result.enabledOpacity).toBe("0.6");
+  expect(result.opaque).toBe("1");
+  expect(result.removed).toEqual({ enabled: false, opacity: "0.2", priority: "important" });
+  expect(result.unsubscribed).toBe(1);
+  expect(result.restoredMode).toBe("previous-mode");
+  expect(result.restoredPriority).toBe("important");
+  expect(result.contentsUnchanged).toBe(true);
+  expect(result.heightUnchanged).toBe(true);
+});
+
 test("reduced motion and image failures produce static placeholders", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await fixture(page);

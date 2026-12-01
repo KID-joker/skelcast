@@ -148,6 +148,12 @@ Bind each module to its own request state. Combine multiple dependencies explici
 
 Preserve existing `if` / `v-if` branches. Their skeletons only render after the conditions become true. Default blocks cover already-rendered unknown regions, not hidden branches. Amounts and dates are ordinary text. Do not run business formatting, navigation, or actions on placeholder values while loading.
 
+Separate module visibility from data availability. A permission, feature or inactive-tab branch stays absent. For a visible initial-loading module whose inner business condition requires data, preserve that condition and render a neutral `data-sk="block"` fallback in its already-visible outer container. Use a known height estimate when available, otherwise the documented block default. Do not append a painted block after existing content in a populated wrapper.
+
+The request-owning container chooses pending, ready, empty and error behavior. Completed empty/error results return to the original UI; cached refreshes can retain real content. Use one visual loading owner for a region, replacing an overlapping spinner when its skeleton/fallback is active while retaining accessible busy/status information.
+
+Application-owned data leaves receive explicit loading/placeholder state. A default ready prop must not hide an omitted binding in an asynchronous caller. See the [boundary examples](.agents/skills/skelcast/references/integration.md#visible-module-boundaries) and [coverage/validation decisions](.agents/skills/skelcast/references/validation.md).
+
 ## Image adapters
 
 ```jsx
@@ -184,6 +190,8 @@ States are `empty`, `loading`, `decoding`, `ready`, and `error`. Empty URLs omit
 
 Both adapters export `useSkeletonImage()` for existing containers. React returns `{ imageRef, state, pending, failed }`. Vue accepts a resource getter/ref and returns refs with those names. Bind the wrapper states, image marker, and resource-dependent key yourself when using these hooks; see the component implementations.
 
+Prefer composing these APIs into application-owned shared image/avatar components, then check nested lists and other consumers. A cover image adapter does not cover native member avatars elsewhere in the same card. Third-party components need a usable image ref/lifecycle contract or a controlled replacement/fallback; no runtime DOM scanning is performed. Standalone images can omit `moduleLoading` and rely on their native resource lifecycle.
+
 ## One root animation
 
 `skeleton.css` runs one skeleton animation on the document root. Its keyframes only change the inheritable registered property `--sk-phase`. Every skeleton reads that phase and the same gradient parameters. Elements and pseudo-elements have no independent animation, so late mounts join the current phase.
@@ -194,15 +202,50 @@ Do not toggle the root animation with module loading. If the application already
 
 ## Translucent overlay preview
 
+For URL-controlled development preview:
+
 ```ts
-if (import.meta.env.DEV) {
-  const { setSkeletonPreview } = await import("skelcast/preview");
-  setSkeletonPreview(true, { opacity: 0.45 });
-  // setSkeletonPreview(false);
-}
+import { createSkeletonPreviewController } from "skelcast/preview";
+
+const preview = createSkeletonPreviewController({
+  enabled: import.meta.env.DEV,
+  // subscribe: notify => subscribeToAppNavigation(notify),
+});
+
+// For a Vite development entry; framework adapters handle component teardown.
+if (import.meta.hot) import.meta.hot.dispose(preview.dispose);
+
+// preview.sync();    // After programmatic navigation without a subscription.
+// preview.dispose(); // When the development owner is removed or replaced.
 ```
 
-Use `{ root: element }` to scope the overlay. Preview only changes a root attribute and opacity variable. It does not scan elements, read geometry, change loading, inject placeholder lists, or duplicate business components. The overlay ignores pointer events. Disable it when removing development controls.
+`?sk-preview=0.3` enables 30% opacity; `1` is opaque and `0` is transparent. Missing, empty, non-finite and out-of-range values disable preview and restore the pre-controller inline opacity. With hash routing, place the query before `#`, or supply a `getSearch()` callback for the router's search string. `parameter` overrides the default query key.
+
+Native back/forward (`popstate`) and hash navigation trigger synchronization. A router's `pushState` navigation does not emit `popstate`: supply `subscribe(sync) => unsubscribe` or call `sync()` after its navigation completes. The controller does not patch browser history or depend on a routing library.
+
+Use `root` to scope the overlay. A root has one controller; do not mix imperative preview writes with it. `dispose()` is idempotent, removes listeners/subscriptions, releases ownership and restores the root's previous preview attribute and inline opacity, including CSS priority. `enabled` is an explicit development gate: false performs no URL reads, subscriptions or DOM mutations. SSR without a root is inert; create controllers after mounting if server rendering is used.
+
+React and Vue export lifecycle adapters from their respective entry points:
+
+```tsx
+import { useSkeletonPreview } from "skelcast/react";
+
+// In the application shell. Keep callback options stable across React renders.
+useSkeletonPreview({ enabled: development, subscribe: subscribeToNavigation });
+```
+
+```ts
+import { useSkeletonPreview } from "skelcast/vue";
+
+// In setup. Accepts an options object, ref or getter; changes replace the owner.
+useSkeletonPreview(() => ({ enabled: development.value, subscribe: subscribeToNavigation }));
+```
+
+The application supplies `subscribeToNavigation`, returning the unsubscribe function from its existing router. React handles effect cleanup and StrictMode; Vue starts on mount and disposes on unmount. Both release the previous controller when options such as its root change. The included examples use these adapters with a controlled search getter backed by the existing toolbar, rather than changing the browser URL.
+
+For manually owned controls, `setSkeletonPreview(enabled, { root, opacity })` remains available from `skelcast/preview`. This low-level API does not subscribe to navigation or own lifecycle cleanup.
+
+Preview only changes a root attribute and opacity variable. It does not scan elements, read geometry, change loading, inject placeholder lists, or duplicate business components. The overlay ignores pointer events.
 
 Only ready content receives absolutely positioned overlays. Active placeholders and static fallbacks keep their normal space reservation. Preview inspects currently rendered content; it does not simulate placeholder counts, hidden branches, or the overall height of an initial loading page.
 
@@ -211,6 +254,8 @@ Only ready content receives absolutely positioned overlays. Active placeholders 
 The project skill lives at `.agents/skills/skelcast/SKILL.md` and can be invoked as `$skelcast` in this repository. To use it elsewhere, copy the skill directory into the target project's `.agents/skills/`. The Skill supplies declaration patterns; the agent must still create that application's runtime registry as `skeleton.data.ts` or `skeleton.data.js`, matching its language and module conventions.
 
 The skill guides source inspection and direct edits to templates, styles, types, requests, and components without requiring a running business page. It does not authorize changes to unrelated pages. Keep project documentation, instructions, comments, and explanatory example copy in English, and use pnpm for project commands.
+
+For multi-module/application-wide tasks, its [coverage and validation reference](.agents/skills/skelcast/references/validation.md) records request owners, existing branches, list/image ownership and checked outcomes. Narrow tasks remain narrow; static content and excluded controls are classified explicitly. Initial loading, image lifecycle and ready overlays are separate acceptance criteria, and a successful example must not certify unintegrated routes.
 
 ## Validation and builds
 
@@ -221,6 +266,10 @@ pnpm test:browser               # Isolated HTML/CSS fixtures; no business server
 ```
 
 Use an installed Chrome with `SKELCAST_BROWSER_CHANNEL=chrome pnpm test:browser`.
+
+Real-world React and Vue application validation, source patches, results, and reproduction steps are recorded in [integration/real-world/README.md](integration/real-world/README.md).
+
+The [page-by-page audit](integration/real-world/audit/REPORT.md) records coverage and integration gaps across both applications, including pages outside the selected test modules.
 
 Browser fixtures verify empty-text geometry, default blocks, responsive layout, root animation count, late-mount phase inheritance, independent loading, layout-preserving overlays, reduced motion, and native image decoding/cache/error behavior.
 

@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch, watchEffect } from "vue";
+import { computed, ref, watch } from "vue";
 import { skList } from "../../src/index.js";
-import { SkeletonImage } from "../../src/vue.js";
+import { SkeletonImage, useSkeletonPreview } from "../../src/vue.js";
 import { skeletonData } from "../shared/skeleton.data.js";
 import type { Product } from "../shared/types.js";
-import { setSkeletonPreview } from "../../src/preview.js";
 import { fetchProducts, fetchTrend } from "../shared/api.js";
 
 const products = ref<Product[]>([]);
@@ -37,10 +36,10 @@ watch(trendRequest, (_value, _previous, onCleanup) => {
   }).catch(() => { /* Demonstration requests only reject on cleanup. */ });
 }, { immediate: true });
 
-watchEffect(() => {
-  if (development) setSkeletonPreview(overlay.value, { opacity: opacity.value });
+useSkeletonPreview(() => {
+  const search = overlay.value ? `?sk-preview=${opacity.value}` : "";
+  return { enabled: development, getSearch: () => search };
 });
-onUnmounted(() => { if (development) setSkeletonPreview(false); });
 
 const rows = computed(() => skList(products.value, listLoading.value, skeletonData.products));
 </script>

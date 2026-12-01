@@ -2,6 +2,8 @@ import {
   computed,
   defineComponent,
   h,
+  onMounted,
+  onUnmounted,
   shallowRef,
   toValue,
   watch,
@@ -9,6 +11,7 @@ import {
   type MaybeRefOrGetter,
   type PropType,
 } from "vue";
+import { createSkeletonPreviewController, type SkeletonPreviewControllerOptions } from "./preview.js";
 import {
   imageSourceKey,
   initialImageState,
@@ -17,6 +20,18 @@ import {
   type ImageSource,
   type ImageState,
 } from "./image.js";
+
+/** Call in setup; reactive options replace the controller and unmount restores its root. */
+export function useSkeletonPreview(options: MaybeRefOrGetter<SkeletonPreviewControllerOptions>): void {
+  let stop: (() => void) | undefined;
+  onMounted(() => {
+    stop = watch(() => ({ ...toValue(options) }), (current, _previous, onCleanup) => {
+      const controller = createSkeletonPreviewController(current);
+      onCleanup(controller.dispose);
+    }, { immediate: true });
+  });
+  onUnmounted(() => { stop?.(); });
+}
 
 export function useSkeletonImage(source: MaybeRefOrGetter<ImageSource>) {
   const imageRef = shallowRef<HTMLImageElement | null>(null);

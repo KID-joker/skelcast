@@ -1,10 +1,9 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { skList } from "../../src/index.js";
-import { SkeletonImage } from "../../src/react.js";
+import { SkeletonImage, useSkeletonPreview } from "../../src/react.js";
 import { skeletonData } from "../shared/skeleton.data.js";
 import type { Product } from "../shared/types.js";
-import { setSkeletonPreview } from "../../src/preview.js";
 import { fetchProducts, fetchTrend } from "../shared/api.js";
 import "../shared/demo.css";
 
@@ -38,12 +37,8 @@ function App() {
     return () => { controller.abort(); };
   }, [trendRequest]);
 
-  useEffect(() => {
-    if (import.meta.env.DEV) setSkeletonPreview(overlay, { opacity });
-  }, [overlay, opacity]);
-  useEffect(() => () => {
-    if (import.meta.env.DEV) setSkeletonPreview(false);
-  }, []);
+  const getPreviewSearch = useCallback(() => overlay ? `?sk-preview=${opacity}` : "", [overlay, opacity]);
+  useSkeletonPreview({ enabled: import.meta.env.DEV, getSearch: getPreviewSearch });
 
   const rows = skList(products, listLoading, skeletonData.products);
 

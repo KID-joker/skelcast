@@ -17,6 +17,33 @@ Defaults are a 12rem block, a 16/9 image ratio, and a 65% final line for multili
 
 Match existing fixed dimensions explicitly. Check that line clamping and overflow do not clip the intended skeleton. Preserve an appropriate positioning container for overlays. Elements already using `::after` need a neutral container.
 
+## Visible module boundaries
+
+Keep visibility and request state separate. A false permission/feature/tab branch stays absent. Inside a visible module, preserve data-dependent business branches and use an outer fallback when they prevent initial placeholders from mounting. Resolve pending, ready, empty and error states in the application container; the library does not infer them from truthy fields.
+
+For example, `initialPending` below comes from the existing request state, while `canRenderDetails` is the original business condition:
+
+```jsx
+<section aria-busy={initialPending}>
+  {initialPending && !canRenderDetails && (
+    <div data-sk="block" data-sk-loading="true" style={{ '--sk-height': '12rem' }} />
+  )}
+  {canRenderDetails && <Details data={data} loading={initialPending} />}
+</section>
+```
+
+```vue
+<section :aria-busy="initialPending">
+  <div v-if="initialPending && !canRenderDetails" data-sk="block" data-sk-loading="true"
+    style="--sk-height: 12rem" />
+  <Details v-if="canRenderDetails" :data="data" :loading="initialPending" />
+</section>
+```
+
+Reuse a known height instead of the default when available. The block is a neutral leaf; do not append a painted block to a wrapper containing the same visible content. Remove the original spinner for that covered state, retaining accessible busy/status information. Completed empty/error states return to the original UI. Cached refreshes may keep existing content. In TypeScript React code, use `SkeletonStyle` for custom CSS variables.
+
+See [validation.md](validation.md) for scope inventory, shared-component contracts and applicable state-transition checks.
+
 ## Lists
 
 Declare factories and list plans in one application-owned registry: `skeleton.data.ts` for TypeScript, or `skeleton.data.js` for JavaScript. Follow existing `.mjs` / `.cjs` conventions where applicable. The library has no `skelcast/data` export. This repository's runnable demo registry and `Product` model live only under `examples/shared/`.
@@ -106,9 +133,41 @@ To retain an existing container, use `useSkeletonImage()`. React accepts a resou
 
 `moduleLoading || pending` controls animated skeletons; `!busy && failed` controls `data-sk-fallback`. Use `data-sk-state` for the image state and hide the image until ready. Native `loading="lazy"` is not the module loading state.
 
+Integrate application-owned shared image/avatar primitives so covers, nested members and other consumers share this lifecycle. Verify actual attribute/ref forwarding. When a third-party image cannot expose the required lifecycle, use a controlled wrapper or a declared fallback instead of scanning its DOM. Pass module state explicitly through asynchronous data components; an optional ready default in a shared leaf is not evidence that its request-owning caller was integrated.
+
 ## Preview and compatibility
 
-From a development-only entry, import `setSkeletonPreview` from `skelcast/preview` and call `setSkeletonPreview(true, { opacity: 0.45 })`. Pass false to disable. Use `root` to scope the preview and disable it when removing the controls. Only ready content gets overlays; active placeholders and static fallbacks retain their space.
+`setSkeletonPreview` remains the imperative API for manually owned preview controls. For URL-controlled preview, use `createSkeletonPreviewController` from `skelcast/preview`:
+
+```ts
+const preview = createSkeletonPreviewController({
+  enabled: import.meta.env.DEV,
+  // subscribe: notify => existingRouterSubscription(notify),
+});
+if (import.meta.hot) import.meta.hot.dispose(preview.dispose);
+// Call preview.sync() after programmatic navigation if no subscription is supplied.
+// Call preview.dispose() when the development entry is removed or replaced.
+```
+
+The default parameter is `sk-preview`; valid finite numbers from 0 to 1 enable an overlay at that opacity, including 0. Missing, empty or invalid values disable it and restore the pre-controller inline opacity. `parameter` changes the key. `root` scopes ownership; `getSearch` supplies a router's query string when it differs from the root document's `location.search`. For hash routing, place the default query before `#` or supply the appropriate getter.
+
+Native `popstate`/`hashchange` events trigger synchronization. SPA `pushState` does not emit those events: supply `subscribe(sync) => unsubscribe` from the application's existing router, or invoke `sync()` after navigation. No History API patching is performed. A root has one controller; do not mix imperative writes with it. `dispose()` is idempotent, cancels subscriptions and restores the root's prior preview attribute and opacity (including priority). Disabled controllers and SSR without a root perform no reads, subscriptions or mutations.
+
+React exports `useSkeletonPreview(options)` from `skelcast/react`. Use it in the application shell; it handles effect teardown and StrictMode. Keep callback options stable, for example with module-level router subscriptions or memoized getters:
+
+```tsx
+useSkeletonPreview({ enabled: development, subscribe: subscribeToNavigation });
+```
+
+Vue exports the same composable from `skelcast/vue`. Call it in `setup`, passing options, a ref, or a getter. It creates the controller on mount, replaces it when reactive options change, and disposes it on unmount:
+
+```ts
+useSkeletonPreview(() => ({ enabled: development.value, subscribe: subscribeToNavigation }));
+```
+
+The application supplies `subscribeToNavigation`, returning its router's unsubscribe function. With a location effect/watch instead of a router subscription, call a directly owned controller's `sync()` on every relevant query change. These adapters add no routing dependency. An explicit `enabled` development flag is required; passing false keeps the feature inactive in production.
+
+Only ready content gets overlays; active placeholders and static fallbacks retain their space. A successful overlay does not certify initial-placeholder counts or hidden branches.
 
 The sole root skeleton animation only changes `--sk-phase`. Merge existing root animation lists where needed; never toggle this clock with module loading. Engines without registered-property interpolation can use `data-sk-motion="off"` on the root. Respect reduced-motion preferences.
 

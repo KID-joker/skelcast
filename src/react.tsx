@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ImgHTMLAttributes } from "react";
+import { createSkeletonPreviewController, type SkeletonPreviewControllerOptions } from "./preview.js";
 import {
   imageSourceKey,
   initialImageState,
@@ -9,6 +10,14 @@ import {
 } from "./image.js";
 
 export type SkeletonStyle = CSSProperties & { [key: `--sk-${string}`]: string | number | undefined };
+
+/** Mount once at the application boundary; supply a stable router subscription if needed. */
+export function useSkeletonPreview(options: SkeletonPreviewControllerOptions): void {
+  useEffect(() => {
+    const controller = createSkeletonPreviewController(options);
+    return controller.dispose;
+  }, [options.enabled, options.root, options.parameter, options.getSearch, options.subscribe]);
+}
 
 export function useSkeletonImage(source: ImageSource) {
   const key = imageSourceKey(source);
