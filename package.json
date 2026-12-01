@@ -5,7 +5,7 @@
   "description": "Source-authored, attribute-driven skeletons for Vue and React.",
   "type": "module",
   "sideEffects": ["**/*.css"],
-  "files": ["dist", "src", ".agents/skills/skelcast"],
+  "files": ["dist", "src", "docs", ".agents/skills/skelcast"],
   "exports": {
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
     "./react": { "types": "./dist/react.d.ts", "import": "./dist/react.js" },
