@@ -81,12 +81,19 @@ test("overlay leaves real layout/content untouched and respects independent load
 });
 
 test("preview navigation restores native CSS priority and leaves loading geometry intact", async ({ page }) => {
+  await page.route("http://localhost/skelcast-preview-test", (route) => route.fulfill({
+    contentType: "text/html", body: "<!doctype html><html><body></body></html>",
+  }));
+  await page.goto("http://localhost/skelcast-preview-test");
   await fixture(page);
   const source = await readFile(new URL("../../src/preview.ts", import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
   });
-  const moduleUrl = `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`;
+  // This synthetic module represents a development transform; raw ESM is disabled.
+  const moduleUrl = `data:text/javascript;base64,${Buffer.from(
+    `import.meta.env = { DEV: true, PROD: false };\n${outputText}`,
+  ).toString("base64")}`;
   const result = await page.evaluate(async (url) => {
     const { createSkeletonPreviewController } = await import(url);
     const root = document.documentElement;

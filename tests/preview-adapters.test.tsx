@@ -6,7 +6,7 @@ import { useSkeletonPreview as useReactPreview } from "../src/react.js";
 import { useSkeletonPreview as useVuePreview } from "../src/vue.js";
 import type { SkeletonPreviewControllerOptions } from "../src/preview.js";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
 function ReactPreview({ options }: { options: SkeletonPreviewControllerOptions }) {
   useReactPreview(options);
@@ -14,6 +14,28 @@ function ReactPreview({ options }: { options: SkeletonPreviewControllerOptions }
 }
 
 describe("preview lifecycle adapters", () => {
+  it("keeps both adapters inert in production even with enabled: true", () => {
+    vi.stubEnv("PROD", true);
+    const root = document.createElement("section");
+    const getSearch = vi.fn(() => "?sk-preview=1");
+    const subscribe = vi.fn(() => vi.fn());
+    const options = { enabled: true, root, getSearch, subscribe };
+    const react = render(<ReactPreview options={options} />);
+    const vue = createApp({ setup() {
+      useVuePreview(options);
+      return () => h("p", "Ready content");
+    } });
+    try {
+      vue.mount(document.createElement("div"));
+      expect(root.hasAttribute("data-sk-preview")).toBe(false);
+      expect(getSearch).not.toHaveBeenCalled();
+      expect(subscribe).not.toHaveBeenCalled();
+    } finally {
+      react.unmount();
+      vue.unmount();
+    }
+  });
+
   it("handles React StrictMode, router callbacks, disabling and unmount without retaining ownership", () => {
     const root = document.createElement("section");
     root.style.setProperty("--sk-preview-opacity", "0.2");

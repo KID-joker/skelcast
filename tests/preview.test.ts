@@ -6,10 +6,90 @@ const originalUrl = window.location.href;
 
 afterEach(() => {
   controllers.splice(0).forEach((controller) => { controller.dispose(); });
+  vi.unstubAllEnvs();
   document.documentElement.removeAttribute("data-sk-preview");
   document.documentElement.style.removeProperty("--sk-preview-opacity");
   document.body.replaceChildren();
   window.history.replaceState(null, "", originalUrl);
+});
+
+describe("preview environment restrictions", () => {
+  it.each([
+    { dev: false, prod: true, node: "development" },
+    { dev: true, prod: false, node: "production" },
+    { dev: false, prod: false, node: undefined },
+    { dev: false, prod: false, node: "test" },
+  ])("ignores enabled: true in a production or unknown environment: %j", ({ dev, prod, node }) => {
+    vi.stubEnv("DEV", dev);
+    vi.stubEnv("PROD", prod);
+    vi.stubEnv("NODE_ENV", node);
+    const root = document.documentElement;
+    const before = root.outerHTML;
+    const getSearch = vi.fn(() => "?sk-preview=1");
+    const subscribe = vi.fn(() => vi.fn());
+    const listen = vi.spyOn(window, "addEventListener");
+    const controller = createSkeletonPreviewController({ enabled: true, getSearch, subscribe });
+    controller.sync();
+    controller.dispose();
+    setSkeletonPreview(true, { opacity: 1 });
+    expect(root.outerHTML).toBe(before);
+    expect(getSearch).not.toHaveBeenCalled();
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(listen).not.toHaveBeenCalled();
+  });
+
+  it("falls back to explicit NODE_ENV development", () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("PROD", false);
+    vi.stubEnv("NODE_ENV", "development");
+    setSkeletonPreview(true);
+    expect(document.documentElement.dataset.skPreview).toBe("overlay");
+  });
+
+  it.each(["https://example.com", "http://192.168.1.10", "http://localhost.example.com",
+    "http://127.0.0.1.example.com", "file:///preview.html", "about:blank"])(
+    "rejects a root whose own document is not a local HTTP page: %s", (url) => {
+      const frame = document.createElement("iframe");
+      frame.src = url;
+      document.body.append(frame);
+      const root = frame.contentDocument!.createElement("section");
+      const getSearch = vi.fn(() => "?sk-preview=1");
+      const subscribe = vi.fn(() => vi.fn());
+      const controller = createSkeletonPreviewController({ enabled: true, root, getSearch, subscribe });
+      controller.sync();
+      controller.dispose();
+      setSkeletonPreview(true, { root, opacity: 1 });
+      expect(root.outerHTML).toBe("<section></section>");
+      expect(getSearch).not.toHaveBeenCalled();
+      expect(subscribe).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["http://localhost:5173", "https://127.0.0.1", "http://127.0.0.2", "http://[::1]:5173"])(
+    "allows preview on a development loopback page: %s", (url) => {
+      const frame = document.createElement("iframe");
+      frame.src = url;
+      document.body.append(frame);
+      const root = frame.contentDocument!.createElement("section");
+      const controller = createSkeletonPreviewController({ enabled: true, root, getSearch: () => "?sk-preview=0.6" });
+      controllers.push(controller);
+      expect(root.dataset.skPreview).toBe("overlay");
+      expect(root.style.getPropertyValue("--sk-preview-opacity")).toBe("0.6");
+      controller.dispose();
+      setSkeletonPreview(true, { root, opacity: 0.3 });
+      expect(root.dataset.skPreview).toBe("overlay");
+      expect(root.style.getPropertyValue("--sk-preview-opacity")).toBe("0.3");
+    },
+  );
+
+  it("rejects detached documents without a browser location", () => {
+    const root = document.implementation.createHTMLDocument().documentElement;
+    setSkeletonPreview(true, { root });
+    const controller = createSkeletonPreviewController({ enabled: true, root, getSearch: () => "?sk-preview=1" });
+    controller.sync();
+    controller.dispose();
+    expect(root.hasAttribute("data-sk-preview")).toBe(false);
+  });
 });
 
 describe("preview navigation controller", () => {

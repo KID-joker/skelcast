@@ -202,6 +202,8 @@ Do not toggle the root animation with module loading. If the application already
 
 ## Translucent overlay preview
 
+Preview requires both a development environment and an HTTP(S) page on `localhost`, IPv4 loopback (`127.0.0.0/8`), or IPv6 loopback (`[::1]`). LAN addresses and remote domains are blocked. The library checks Vite's `import.meta.env.DEV`/`PROD` and, when available, `process.env.NODE_ENV`; production takes precedence, and unrecognized environments are disabled. Production builds cannot enable preview even with `enabled: true` or a valid URL parameter. The same restrictions apply to `setSkeletonPreview()` and the React/Vue adapters.
+
 For URL-controlled development preview:
 
 ```ts
@@ -223,7 +225,7 @@ if (import.meta.hot) import.meta.hot.dispose(preview.dispose);
 
 Native back/forward (`popstate`) and hash navigation trigger synchronization. A router's `pushState` navigation does not emit `popstate`: supply `subscribe(sync) => unsubscribe` or call `sync()` after its navigation completes. The controller does not patch browser history or depend on a routing library.
 
-Use `root` to scope the overlay. A root has one controller; do not mix imperative preview writes with it. `dispose()` is idempotent, removes listeners/subscriptions, releases ownership and restores the root's previous preview attribute and inline opacity, including CSS priority. `enabled` is an explicit development gate: false performs no URL reads, subscriptions or DOM mutations. SSR without a root is inert; create controllers after mounting if server rendering is used.
+Use `root` to scope the overlay. The local address check uses that root's own document. A root has one controller; do not mix imperative preview writes with it. `dispose()` is idempotent, removes listeners/subscriptions, releases ownership and restores the root's previous preview attribute and inline opacity, including CSS priority. `enabled` is an explicit opt-in: false, production, or a non-local page performs no preview URL reads, subscriptions or DOM mutations. SSR without a root is inert; create controllers after mounting if server rendering is used.
 
 React and Vue export lifecycle adapters from their respective entry points:
 
