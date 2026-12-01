@@ -13,6 +13,12 @@ Identify the requested routes/components, their asynchronous modules, and the sh
 
 Track each in-scope module's request owner, render branch, placeholder strategy, list plan, and image primitives. Reuse an existing task report; a multi-module task benefits from a small coverage table. Read [references/validation.md](references/validation.md) for completion decisions and state-transition checks. Neither this inventory nor validation requires running a business page, logging in, or capturing real content.
 
+## Field eligibility
+
+Before adding markers, trace each visible value through its props, store/computed values and request owner. Read [references/fields.md](references/fields.md) for classification examples. An interpolation or a name such as `title` does not prove asynchronous provenance. Fixed headings, descriptions, navigation, field labels, status messages and controls stay unmarked, including ready-preview markers. A headline or description returned by an asynchronous source is eligible; derived values inherit their actual dependencies.
+
+Record the source path and pending owner for eligible fields, and a reason for excluded or unresolved fields in the existing coverage record. When provenance is unresolved, inspect callers or report the gap instead of marking it speculatively. A static/client-only page can correctly need no module skeletons. Preserve native image loading as a separate eligibility/lifecycle decision.
+
 ## Integration constraints
 
 - Infer structure from components, styles, types, and request code. A running business page, login, API capture, or mounted real content is not required.
@@ -45,5 +51,7 @@ Read [references/integration.md](references/integration.md) for attributes, Reac
 Keep documentation, instructions, comments, and explanatory example copy in English. Use pnpm for installation, scripts, and executable tools.
 
 Run the target project's type checks, builds, and relevant state-transition tests. Distinguish tested, source-reviewed and unverified behavior; do not describe an outstanding in-scope module as complete. Report coverage, exclusions, fallback locations, shared image adapters, and how the developer can launch the environment and enable overlays. Validate initial placeholders separately from ready overlays. Preview must not change loading, inject fake lists, or duplicate business components.
+
+For acceptance, exercise the actual request owner with controlled pending, success, empty and failure results in an isolated test or the target's test environment. Include static-content exclusions and retry when supported. The optional [test helper](scripts/assert-skeleton-state.mjs), described in the validation reference, checks authored expectations in Playwright. Equivalent existing tests are sufficient. Source review, marker counts and ready overlays alone cannot earn a four-state pass; record any state that cannot be exercised as unverified. Keep test inspection out of application runtime code.
 
 For URL-controlled preview, use the development-only controller from `skelcast/preview` or the framework's `useSkeletonPreview` adapter. Connect SPA navigation through `subscribe` or explicit `sync()` calls; `pushState` does not emit `popstate`. Dispose the controller with its owner. Keep one controller per root and do not mix imperative preview writes with an active controller. See the integration reference for API examples.

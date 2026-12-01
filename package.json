@@ -20,6 +20,7 @@
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:browser": "pnpm build && playwright test",
+    "test:acceptance": "pnpm build && playwright test field-acceptance.spec.ts",
     "check": "pnpm typecheck && pnpm test && pnpm build && pnpm build:examples"
   },
   "peerDependencies": {

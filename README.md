@@ -40,6 +40,8 @@ The core entry does not import React or Vue; both are optional peer dependencies
 
 ## Direct element attributes
 
+Trace values to their request owner before adding markers. Fixed headings, descriptions, navigation and field labels remain ordinary content, including in preview. An API-returned headline or description is eligible. Template interpolation and a name such as `title` do not establish asynchronous provenance. Mark only the returned value in mixed content such as `Karma: {user.karma}`. Synchronous editor/conversion output stays unmarked; native image loading has its own lifecycle. See the [field-source rules](.agents/skills/skelcast/references/fields.md).
+
 ```jsx
 <h3 data-sk="text" data-sk-loading={loading} data-sk-width="medium">
   {loading ? null : product.title}
@@ -264,7 +266,8 @@ For multi-module/application-wide tasks, its [coverage and validation reference]
 ```sh
 pnpm check                      # Types, state/adapter tests, library and example builds.
 pnpm exec playwright install chromium # First browser test run, if not installed.
-pnpm test:browser               # Isolated HTML/CSS fixtures; no business server.
+pnpm test:browser               # Isolated CSS, image, preview and request-state fixtures.
+pnpm test:acceptance            # React/Vue HTTP four-state acceptance and rejection tests.
 ```
 
 Use an installed Chrome with `SKELCAST_BROWSER_CHANNEL=chrome pnpm test:browser`.
@@ -274,6 +277,8 @@ Real-world React and Vue application validation, source patches, results, and re
 The [page-by-page audit](integration/real-world/audit/REPORT.md) records coverage and integration gaps across both applications, including pages outside the selected test modules.
 
 Browser fixtures verify empty-text geometry, default blocks, responsive layout, root animation count, late-mount phase inheritance, independent loading, layout-preserving overlays, reduced motion, and native image decoding/cache/error behavior.
+
+The skill includes an optional [Playwright acceptance helper](.agents/skills/skelcast/references/validation.md#executable-acceptance) for source-reviewed field selectors and static/control exclusions. Tests hold actual requests, check returned values, distinguish empty/error results and exercise retry. They also reject static mislabeling, placeholder actions, invisible painters and stranded loading. The helper is test-only and ships inside the skill; it adds no production entry point or runtime field discovery. A pass covers the supplied scope and states, not every route automatically.
 
 ```sh
 pnpm build          # dist/: JavaScript, TypeScript declarations, and shared CSS.

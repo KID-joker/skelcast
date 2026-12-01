@@ -14,6 +14,8 @@ For each relevant module, record:
 
 This is a review record, not a second runtime configuration or an attribute-generation schema. Reuse the repository's existing task/report format. For a small edit, concise handoff notes can carry the same information without adding a new file.
 
+Alongside module coverage, trace eligible fields using [fields.md](fields.md): response/async source → model/prop → DOM leaf, with the unresolved owner and branch. Record static copy, labels, controls and synchronous output as exclusions, and keep unresolved provenance visible as a gap. Do not equate an interpolation or a field named `title` with an API field.
+
 Use explicit outcomes: integrated and checked; source-reviewed with stated limits; not applicable with a reason; outstanding/unverified. A native spinner or a few ready-content markers do not demonstrate a completed Skelcast integration. Do not derive a pass/fail verdict solely from marker counts, filenames or naming conventions.
 
 ## Loading-boundary decisions
@@ -59,6 +61,59 @@ Run relevant type checks/builds and the state tests appropriate to the edit. Do 
 
 Geometry checks should verify empty-text space, known line constraints, fixed ratios/dimensions, existing Grid/Flex breakpoints and known pseudo-element conflicts. Unknown ratios, virtual rows and image-measured masonry require explicit estimates or a default block, not a claim of pixel equivalence.
 
+## Executable acceptance
+
+Exercise the actual request owner with a held request, a returned result, a completed empty result and a rejection. Use an isolated fixture, existing request mocks or the target's HTTP test boundary. Do not obtain these states by assigning component data/loading props or enabling preview. Verify retry when the application supports it, including pending again and replacement by the returned values. `[]`, `null`, `0` and empty strings are not interchangeable with pending or failure; choose fixtures matching the application's real contract.
+
+Tests should assert both eligible leaves and representative exclusions. A fixed heading or description must remain visible and unmarked in every state, even in ready overlays. Check fixed labels and controls as well as navigation. Test a returned headline with a different value so a static-heading-only integration cannot pass. For lists, check pending and returned counts, stable helper keys and absence of placeholder links/actions. Check nested requests independently and retain the application's cached-refresh policy.
+
+The optional [`assertSkeletonState`](../scripts/assert-skeleton-state.mjs) helper provides Playwright assertions without adding runtime code, changing requests or generating markers. It requires the target's existing `@playwright/test` dependency. Copy the skill directory normally; import the helper into tests only. It validates explicitly authored selectors and expected values, not semantic provenance or omitted routes. Equivalent existing tests are sufficient; do not install a second test stack solely for this helper.
+
+For example, after holding the real request through the target's test mock:
+
+```js
+import { assertSkeletonState } from './.agents/skills/skelcast/scripts/assert-skeleton-state.mjs';
+
+const checks = {
+  scope: '#stories', // One request owner; bind its aria-busy explicitly.
+  empty: '#empty', error: '#error', spinner: '.spinner', // Scope-relative selectors.
+  staticContent: [ // Page-relative selectors with source-reviewed exclusions.
+    { selector: '#heading', text: 'Latest stories' },
+    { selector: '#description', text: 'Stories from the feed.' },
+  ],
+  controls: ['#search', '#reload'],
+};
+await assertSkeletonState(page, {
+  ...checks, state: 'loading', placeholderCount: 6,
+  fields: [{ selector: '.title', count: 3 }, { selector: '.points', count: 3 }],
+  rows: { selector: 'article', count: 3 },
+});
+
+// Release the held request with a known response, using the target's test mock.
+await request.fulfill({ json: returnedStories });
+await assertSkeletonState(page, {
+  ...checks, state: 'success',
+  fields: [
+    { selector: '.title', values: returnedStories.map(item => item.title) },
+    { selector: '.points', values: returnedStories.map(item => String(item.points)) },
+  ],
+  rows: { selector: 'article', count: returnedStories.length },
+});
+
+// In separate request runs, return [] and reject, respectively.
+// Call these after each corresponding result has settled, not consecutively on one result.
+await assertSkeletonState(page, { ...checks, state: 'empty', rows: { selector: 'article', count: 0 } });
+await assertSkeletonState(page, { ...checks, state: 'error' });
+```
+
+`fields` and `rows` are relative to the module scope. Loading checks require positive counts, blank pending text, visible element/painter dimensions, and no placeholder links/controls. Terminal states require zero module-owned pending leaves; success also compares actual response-field values. Empty and error indicators must be distinct and mutually exclusive. Static/control checks reject markers on the selected element, its ancestors and its descendants. Use leaf selectors for mixed label/value content rather than declaring the populated wrapper static.
+
+If native images or nested requests can still load independently after this owner settles, list only those scope-relative owners in `independentRegions` and test their lifecycles separately. Exclusions do not justify skipping the parent fields. A scope with a native spinner must declare its selector so the helper can reject simultaneous visual loading owners. The helper does not prove action-handler safety, registry reference independence, exact layout equivalence, or preview navigation; retain the corresponding source review and specialized tests.
+
+In this repository, `pnpm test:acceptance` runs isolated React/Vue HTTP fixtures and rejection tests for broken integrations. `pnpm test:browser` includes those checks with the CSS/image/preview tests. Neither command needs a business server or external service. A helper pass is evidence only for the supplied fields, exclusions, states and scope.
+
 ## Completion report
 
 Report the requested scope, implemented modules, justified exclusions, remaining gaps and evidence. Separate initial-loading coverage, native image lifecycle coverage and ready-overlay coverage. Tests for a few modules must not certify other routes. Preserve known upstream check failures as separately identified evidence rather than calling the overall check successful.
+
+A four-state acceptance claim requires observed loading, success, empty and failure results for each in-scope owner, plus static/control exclusions. Include the command/results or equivalent test evidence. When an applicable state cannot be exercised, mark it unverified and explain why; source review or a ready screenshot cannot substitute for it.
